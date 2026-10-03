@@ -1,0 +1,29 @@
+{
+  "name": "hostel-guardian",
+  "version": "1.0.0",
+  "description": "Hostel Guardian: Smart Complaint, Maintenance Accountability and Preventive-Maintenance Platform for Colleges",
+  "main": "backend/src/server.js",
+  "scripts": {
+    "setup": "npm install && cd backend && npm install && npx prisma db push && node src/seed/seedData.js && cd ../frontend && npm install && cd ..",
+    "dev": "concurrently \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "seed": "npm run seed --prefix backend",
+    "build": "npm run build --prefix frontend",
+    "start": "npm run start --prefix backend"
+  },
+  "keywords": [
+    "hostel",
+    "maintenance",
+    "complaint-management",
+    "student-verification",
+    "preventive-maintenance",
+    "college",
+    "iot"
+  ],
+  "author": "Hostel Guardian Team",
+  "license": "MIT",
+  "dependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

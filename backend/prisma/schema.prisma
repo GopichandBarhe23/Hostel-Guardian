@@ -1,0 +1,227 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  role         String    // STUDENT, WARDEN, MAINTENANCE
+  phone        String?
+  avatar       String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  studentProfile     StudentProfile?
+  wardenProfile      WardenProfile?
+  maintenanceProfile MaintenanceProfile?
+
+  filedComplaints    Complaint[]         @relation("StudentComplaints")
+  assignedComplaints Complaint[]         @relation("AssignedComplaints")
+  timelineActions    ComplaintTimeline[]
+  repairEvidences    RepairEvidence[]
+  notifications      Notification[]
+  verifications      Verification[]
+}
+
+model StudentProfile {
+  id         String   @id @default(uuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rollNo     String   @unique
+  hostelId   String
+  hostel     Hostel   @relation(fields: [hostelId], references: [id])
+  building   String
+  floor      Int
+  roomNo     String
+  department String?
+  year       Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model WardenProfile {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  designation    String
+  officeLocation String?
+  hostelId       String?
+  hostel         Hostel?  @relation(fields: [hostelId], references: [id])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model MaintenanceProfile {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialization String   // e.g. Plumbing, Electrical, Carpentry, General
+  staffCode      String   @unique
+  isAvailable    Boolean  @default(true)
+  rating         Float    @default(5.0)
+  totalRepairs   Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Hostel {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  code        String   @unique
+  totalFloors Int      @default(4)
+  totalRooms  Int      @default(100)
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  rooms                  Room[]
+  studentProfiles        StudentProfile[]
+  wardenProfiles         WardenProfile[]
+  complaints             Complaint[]
+  preventiveInspections  PreventiveInspection[]
+}
+
+model Room {
+  id          String   @id @default(uuid())
+  hostelId    String
+  hostel      Hostel   @relation(fields: [hostelId], references: [id], onDelete: Cascade)
+  block       String
+  floor       Int
+  roomNumber  String
+  capacity    Int      @default(2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([hostelId, roomNumber])
+}
+
+model Complaint {
+  id                       String          @id @default(uuid())
+  complaintCode            String          @unique // e.g. HG-2026-001
+  studentId                String
+  student                  User            @relation("StudentComplaints", fields: [studentId], references: [id], onDelete: Cascade)
+  hostelId                 String
+  hostel                   Hostel          @relation(fields: [hostelId], references: [id])
+  roomNumber               String
+  building                 String
+  floor                    Int
+  
+  title                    String
+  description              String
+  category                 String          // Plumbing, Electrical, Cleaning, Furniture, Internet/Wi-Fi, Bathroom, Water Supply, Security, AC/Fan, Common Area, Other
+  
+  // Smart Classification metadata
+  aiSuggestedCategory      String?
+  aiConfidence             Float?
+  aiSuggestedSeverity      String?
+  aiSuggestedResponseHours Int?
+  
+  severity                 String          @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  priority                 String          @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  priorityOverridden       Boolean         @default(false)
+  priorityOverrideReason   String?
+  
+  status                   String          @default("SUBMITTED") // SUBMITTED, UNDER_REVIEW, ASSIGNED, IN_PROGRESS, REPAIR_COMPLETED, WAITING_FOR_STUDENT_VERIFICATION, VERIFIED, CLOSED, REOPENED, ESCALATED
+  
+  assignedStaffId          String?
+  assignedStaff            User?           @relation("AssignedComplaints", fields: [assignedStaffId], references: [id])
+  
+  preferredContact         String?
+  deadlineHours            Int             @default(24)
+  slaDeadline              DateTime?
+  
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+  resolvedAt               DateTime?
+  verifiedAt               DateTime?
+  reopenedAt               DateTime?
+  reopenedCount            Int             @default(0)
+
+  images                   ComplaintImage[]
+  timeline                 ComplaintTimeline[]
+  repairEvidence           RepairEvidence[]
+  verifications            Verification[]
+}
+
+model ComplaintImage {
+  id          String    @id @default(uuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  imageUrl    String
+  caption     String?
+  imageType   String    @default("INITIAL_STUDENT") // INITIAL_STUDENT, REOPEN_EVIDENCE, BEFORE_REPAIR, AFTER_REPAIR
+  createdAt   DateTime  @default(now())
+}
+
+model ComplaintTimeline {
+  id           String    @id @default(uuid())
+  complaintId  String
+  complaint    Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  status       String
+  action       String
+  actorId      String?
+  actor        User?     @relation(fields: [actorId], references: [id])
+  actorName    String
+  actorRole    String
+  notes        String?
+  metadataJson String?   // JSON string with extra details (e.g. photo URL, parts used)
+  createdAt    DateTime  @default(now())
+}
+
+model RepairEvidence {
+  id             String    @id @default(uuid())
+  complaintId    String
+  complaint      Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  staffId        String
+  staff          User      @relation(fields: [staffId], references: [id])
+  beforeImageUrl String?
+  afterImageUrl  String
+  repairNotes    String
+  partsUsed      String?
+  completedAt    DateTime  @default(now())
+}
+
+model Verification {
+  id              String    @id @default(uuid())
+  complaintId     String
+  complaint       Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  studentId       String
+  student         User      @relation(fields: [studentId], references: [id])
+  isFixed         Boolean
+  feedbackRating  Int?
+  studentComments String?
+  verifiedAt      DateTime  @default(now())
+}
+
+model Notification {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  message     String
+  type        String   @default("INFO") // INFO, WARNING, SUCCESS, URGENT, REOPENED
+  complaintId String?
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model PreventiveInspection {
+  id             String   @id @default(uuid())
+  hostelId       String
+  hostel         Hostel   @relation(fields: [hostelId], references: [id], onDelete: Cascade)
+  category       String
+  title          String
+  reason         String
+  recommendation String
+  complaintCount Int      @default(0)
+  status         String   @default("OPEN") // OPEN, INSPECTED, RESOLVED, DISMISSED
+  generatedAt    DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
