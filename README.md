@@ -1,3 +1,4 @@
+ HEAD
 # 🛡️ HOSTEL GUARDIAN
 
 > **“Report it. Track it. Fix it. Verify it. Prevent it.”**  
@@ -344,3 +345,5 @@ Follow this 6-step walkthrough during ideathon presentations:
 
 ## 📜 12. LICENSE
 Developed for college ideathons and campus operations. Released under the MIT License.
+
+
